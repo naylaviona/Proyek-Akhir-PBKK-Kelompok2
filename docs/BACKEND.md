@@ -1,28 +1,20 @@
-# Backend Reservasi Ruang Kampus (Laravel) - Paket Anggota 1
+# Dokumentasi Backend — Sistem Reservasi Ruang Kampus
 
 Berisi: migrasi + ERD, autentikasi/otorisasi 2 peran, CRUD ruang & reservasi, logika bisnis
-(deteksi bentrok jadwal), error handling, seeder sintetis, dan 11 tes otomatis.
+(deteksi bentrok jadwal), error handling, seeder sintetis, dan tes otomatis.
 Dibuat untuk Laravel 11/12 + Laravel Breeze (Blade).
 
-## 1. Pemasangan
+## 1. Penyiapan Database & Seeder
+
+Setelah konfigurasi `.env` selesai (lihat `README.md`), jalankan migrasi, seeder, dan tes:
 
 ```bash
-composer create-project laravel/laravel reservasi-ruang
-cd reservasi-ruang
-composer require laravel/breeze --dev
-php artisan breeze:install blade          # pilih PHPUnit saat ditanya
-
-# SALIN isi paket ini ke root proyek SETELAH breeze:install (menimpa routes/web.php, dll.)
-# lalu tambahkan isi .env.additions.example ke file .env
-
-php artisan key:generate                  # jika belum
-# atur DB_* di .env (MySQL) atau biarkan SQLite bawaan
 php artisan migrate:fresh --seed
 php artisan test
 php artisan serve
 ```
 
-Akun contoh (kata sandi = nilai `SEED_PASSWORD`, atau yang ditampilkan di terminal saat seeding):
+Akun contoh (kata sandi = nilai `SEED_PASSWORD` di `.env`, atau yang ditampilkan di terminal saat seeding):
 `pengelola1@contoh.test`, `pengelola2@contoh.test`, `mahasiswa1@contoh.test`, `mahasiswa2@contoh.test`.
 
 ## 2. Hak akses
@@ -42,7 +34,7 @@ Akun contoh (kata sandi = nilai `SEED_PASSWORD`, atau yang ditampilkan di termin
 
 - Validasi: ruang aktif, tanggal tidak di masa lalu, jam selesai > jam mulai, jam operasional 07:00-20:00,
   durasi maks. 4 jam, jumlah peserta <= kapasitas, jam mulai belum lewat jika tanggal hari ini.
-- **Kontribusi orisinal (kandidat)**: deteksi bentrok otomatis. Rentang waktu bentrok jika
+- **Kontribusi orisinal**: deteksi bentrok otomatis. Rentang waktu bentrok jika
   `mulai_baru < selesai_lama AND selesai_baru > mulai_lama` terhadap reservasi `approved` pada ruang & tanggal sama.
   Dicek saat pengajuan, saat ubah, dan saat persetujuan (dalam transaksi dengan `lockForUpdate`).
 - Jadwal menempel (selesai 11:00, mulai 11:00) tidak dianggap bentrok.
@@ -50,9 +42,9 @@ Akun contoh (kata sandi = nilai `SEED_PASSWORD`, atau yang ditampilkan di termin
   `ReservationException` dirender otomatis menjadi pesan di form (atau JSON bila klien meminta JSON).
 - Ruang yang punya riwayat reservasi tidak bisa dihapus (nonaktifkan saja).
 
-## 4. Kontrak tampilan untuk Anggota 2 (Frontend)
+## 4. Kontrak tampilan
 
-View minimal sudah disediakan agar aplikasi bisa dicoba; tinggal diperindah. Nama view dan variabelnya:
+Nama view dan variabelnya:
 
 | View | Variabel |
 |---|---|
@@ -65,11 +57,10 @@ Pesan: `session('success')` dan `$errors` (kunci khusus: `reservasi`, `ruang`). 
 `$reservation->rentangWaktu()`, `$reservation->statusLabel()`. Pakai `@can('update'|'cancel'|'process', $reservation)`
 untuk menampilkan tombol. Tambahkan menu navigasi ke `reservations.index` dan `rooms.index` (khusus pengelola).
 
-## 5. Untuk Anggota 3 (QA)
+## 5. Pengujian
 
-`tests/Feature/ReservationTest.php` berisi 11 skenario (normal, input tidak valid, akses tanpa izin, kasus batas)
-sebagai titik awal. Tambahkan skenario lain dan catat hasilnya untuk laporan.
+`tests/Feature/ReservationTest.php` berisi 11 skenario awal (normal, input tidak valid, akses tanpa izin, kasus batas).
 
 ## 6. Keamanan repository
 
-`.env` jangan di-commit (sudah ada di `.gitignore` bawaan Laravel). Kata sandi akun contoh tidak ditulis di kode.
+`.env` jangan di-commit (sudah ada di `.gitignore`). Kata sandi akun contoh tidak ditulis di kode.

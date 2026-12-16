@@ -4,14 +4,37 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReservationApprovalController;
 use App\Http\Controllers\ReservationController;
 use App\Http\Controllers\RoomController;
+use App\Models\Reservation;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return view('welcome');
 });
 
-// Breeze memakai route('dashboard') setelah login -> arahkan ke daftar reservasi
-Route::get('/dashboard', fn () => redirect()->route('reservations.index'))
+// Ringkasan dasbor sesuai peran (pengelola: semua data, mahasiswa: miliknya)
+Route::get('/dashboard', function (Request $request) {
+    $user = $request->user();
+    $baseQuery = Reservation::query()
+        ->when(! $user->isPengelola(), fn ($q) => $q->where('user_id', $user->id));
+
+    $counts = (clone $baseQuery)
+        ->selectRaw('status, count(*) as total')
+        ->groupBy('status')
+        ->pluck('total', 'status');
+
+    $recentReservations = (clone $baseQuery)
+        ->with(['room', 'user'])
+        ->orderByDesc('tanggal')
+        ->orderByDesc('jam_mulai')
+        ->limit(5)
+        ->get();
+
+    return view('dashboard', [
+        'counts' => $counts,
+        'recentReservations' => $recentReservations,
+    ]);
+})
     ->middleware('auth')
     ->name('dashboard');
 

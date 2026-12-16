@@ -1,59 +1,117 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Sistem Reservasi Ruang Kampus
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Aplikasi web untuk mengelola pengajuan dan persetujuan peminjaman ruang kampus secara terpusat. Dibangun sebagai proyek akhir mata kuliah Pemrograman Berbasis Kerangka Kerja (PBKK).
 
-## About Laravel
+Sistem ini mencegah bentrok jadwal secara otomatis terhadap reservasi yang telah disetujui (`approved`), menegakkan jam operasional kampus (`07:00-20:00`), batas durasi maksimal 4 jam, serta kapasitas ruangan.
 
-Laravel is a web application framework best with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Fitur Utama
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+### Mahasiswa
+- Registrasi dan login akun (peran otomatis `mahasiswa`).
+- Melihat daftar dan detail reservasi milik sendiri.
+- Mengajukan reservasi ruang dengan validasi jadwal, kapasitas, dan deteksi bentrok otomatis.
+- Mengubah reservasi yang masih berstatus `pending`.
+- Membatalkan reservasi aktif yang belum lewat waktunya.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+### Pengelola
+- Melihat seluruh daftar dan detail pengajuan reservasi dari semua mahasiswa.
+- Menyetujui (`approve`) atau menolak (`reject`) pengajuan reservasi yang berstatus `pending` disertai catatan/alasan.
+- Deteksi bentrok ulang saat persetujuan menggunakan transaksi database.
+- Membatalkan reservasi aktif bila diperlukan.
+- Mengelola data ruang kampus (CRUD ruang: nama, lokasi, kapasitas, fasilitas, status aktif).
 
-## Learning Laravel
+## Teknologi
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+- **Backend**: Laravel 12 (PHP ^8.2)
+- **Autentikasi**: Laravel Breeze (Blade)
+- **Frontend**: Blade Templates, Tailwind CSS, Vite
+- **Database**: SQLite (default) atau MySQL/MariaDB
+- **Pengujian**: PHPUnit
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+## Struktur Folder Singkat
 
-## Laravel Sponsors
+```text
+├── app/
+│   ├── Exceptions/         # ReservationException untuk error bisnis
+│   ├── Http/
+│   │   ├── Controllers/    # RoomController, ReservationController, ReservationApprovalController
+│   │   ├── Middleware/     # EnsureRole (role:pengelola, dll.)
+│   │   └── Requests/       # RoomRequest, ReservationRequest, RejectReservationRequest
+│   ├── Models/             # User, Room, Reservation
+│   ├── Policies/           # ReservationPolicy
+│   └── Services/           # ReservationService (logika bisnis & deteksi bentrok)
+├── database/
+│   ├── migrations/         # Skema tabel users, rooms, reservations
+│   └── seeders/            # Seeder akun contoh & data ruang
+├── docs/
+│   ├── BACKEND.md          # Kontrak backend, hak akses, dan aturan bisnis
+│   └── ERD.md              # Entity Relationship Diagram basis data
+├── resources/views/        # Tampilan Blade (Breeze, rooms, reservations)
+├── routes/web.php          # Definisi rute aplikasi
+└── tests/Feature/          # Pengujian fitur otomatis
+```
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+## Dokumentasi Terkait
 
-### Premium Partners
+- [Dokumentasi Backend & Kontrak Tampilan](docs/BACKEND.md)
+- [Entity Relationship Diagram (ERD)](docs/ERD.md)
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+## Langkah Instalasi
 
-## Contributing
+1. **Clone repository dan masuk ke direktori proyek:**
+   ```bash
+   git clone <url-repository>
+   cd Proyek-Akhir-PBKK-Kelompok2-main
+   ```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+2. **Install dependensi PHP dan Node.js:**
+   ```bash
+   composer install
+   npm install
+   ```
 
-## Code of Conduct
+3. **Salin file konfigurasi environment dan buat application key:**
+   ```bash
+   cp .env.example .env
+   php artisan key:generate
+   ```
+   *(Di Windows PowerShell/CMD, Anda dapat menggunakan `copy .env.example .env`.)*
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+4. **Konfigurasi database:**
+   Secara default proyek menggunakan SQLite (`DB_CONNECTION=sqlite`). Pastikan file `database/database.sqlite` tersedia (atau buat file kosong jika belum ada). Jika ingin menggunakan MySQL, sesuaikan variabel `DB_*` pada file `.env`.
 
-## Security Vulnerabilities
+5. **Jalankan migrasi dan seeder:**
+   ```bash
+   php artisan migrate --seed
+   ```
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+6. **Jalankan aset frontend dan server pengembangan:**
+   Buka dua terminal terpisah:
+   ```bash
+   npm run dev
+   ```
+   ```bash
+   php artisan serve
+   ```
+   Akses aplikasi melalui `http://127.0.0.1:8000`.
 
-## License
+## Akun Contoh (Seeder)
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT)
+Seeder menyediakan akun contoh berikut:
+- **Pengelola**: `pengelola1@contoh.test`, `pengelola2@contoh.test`
+- **Mahasiswa**: `mahasiswa1@contoh.test`, `mahasiswa2@contoh.test`
+
+Kata sandi untuk seluruh akun contoh diambil dari variabel `SEED_PASSWORD` di file `.env`. Jika `SEED_PASSWORD` dikosongkan, seeder akan membuat kata sandi acak secara otomatis dan menampilkannya di terminal saat perintah `php artisan migrate --seed` (atau `php artisan db:seed`) dijalankan.
+
+## Menjalankan Tes
+
+Jalankan seluruh rangkaian tes otomatis menggunakan PHPUnit:
+
+```bash
+php artisan test
+```
+
+## Catatan Keamanan
+
+- **Jangan pernah meng-commit file `.env`** ke repository Git. File `.env` berisi konfigurasi lokal serta kunci aplikasi (`APP_KEY`) dan sudah diabaikan di `.gitignore`.
+- Jangan menyimpan kata sandi atau kredensial sensitif secara langsung di dalam kode sumber maupun dokumentasi.

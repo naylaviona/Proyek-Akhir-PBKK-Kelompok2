@@ -44,7 +44,10 @@ class ReservationController extends Controller
     {
         Gate::authorize('create', Reservation::class);
 
-        return view('reservations.create', ['rooms' => $this->activeRooms()]);
+        return view('reservations.create', [
+            'rooms' => $this->activeRooms(),
+            'approvedSchedules' => $this->approvedSchedules(),
+        ]);
     }
 
     public function store(ReservationRequest $request): RedirectResponse
@@ -73,6 +76,7 @@ class ReservationController extends Controller
         return view('reservations.edit', [
             'reservation' => $reservation,
             'rooms' => $this->activeRooms(),
+            'approvedSchedules' => $this->approvedSchedules($reservation->id),
         ]);
     }
 
@@ -99,5 +103,18 @@ class ReservationController extends Controller
     private function activeRooms()
     {
         return Room::where('is_active', true)->orderBy('nama')->get();
+    }
+
+    private function approvedSchedules(?int $excludeId = null): array
+    {
+        return Reservation::query()
+            ->where('status', Reservation::STATUS_APPROVED)
+            ->whereDate('tanggal', '>=', now()->toDateString())
+            ->when($excludeId, fn ($q) => $q->where('id', '!=', $excludeId))
+            ->orderBy('jam_mulai')
+            ->get(['room_id', 'tanggal', 'jam_mulai', 'jam_selesai'])
+            ->groupBy(fn (Reservation $r) => $r->room_id.'|'.$r->tanggal->toDateString())
+            ->map(fn ($items) => $items->map(fn (Reservation $r) => $r->rentangWaktu())->values())
+            ->all();
     }
 }

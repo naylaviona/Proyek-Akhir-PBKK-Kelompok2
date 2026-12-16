@@ -25,16 +25,24 @@ class UserSeeder extends Seeder
                 );
             }
 
-            foreach ([1, 2] as $i) {
+            $mahasiswaUtama = [
+                1 => 'Budi Santoso',
+                2 => 'Siti Aminah',
+            ];
+
+            foreach ($mahasiswaUtama as $i => $nama) {
                 User::updateOrCreate(
                     ['email' => "mahasiswa{$i}@contoh.test"],
-                    ['name' => "Mahasiswa Contoh {$i}", 'password' => $password, 'role' => User::ROLE_MAHASISWA, 'email_verified_at' => now()]
+                    ['name' => $nama, 'password' => $password, 'role' => User::ROLE_MAHASISWA, 'email_verified_at' => now()]
                 );
             }
         });
 
-        // Mahasiswa tambahan dengan nama acak (Faker)
-        User::factory()->count(6)->create(['password' => $password]);
+        // Mahasiswa tambahan dengan nama Indonesia (Faker id_ID)
+        User::factory()
+            ->count(6)
+            ->state(fn () => ['name' => fake('id_ID')->name()])
+            ->create(['password' => $password]);
 
         if (! env('SEED_PASSWORD')) {
             $this->command?->warn("SEED_PASSWORD belum diatur. Kata sandi sementara semua akun contoh: {$password}");
