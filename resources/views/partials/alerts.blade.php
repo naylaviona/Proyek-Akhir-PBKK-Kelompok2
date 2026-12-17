@@ -5,7 +5,13 @@
 @endif
 
 @if ($errors->hasAny(['reservasi', 'ruang']))
-    <div role="alert" class="mb-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+    <div
+        role="alert"
+        x-data="{ dismissed: false }"
+        x-show="!dismissed"
+        @reservation-conflict-resolved.window="dismissed = true"
+        class="mb-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800"
+    >
         <ul class="list-disc space-y-1 pl-5">
             @foreach ($errors->get('reservasi') as $error)
                 <li>{{ $error }}</li>

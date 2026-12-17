@@ -25,8 +25,8 @@ Route::get('/dashboard', function (Request $request) {
 
     $recentReservations = (clone $baseQuery)
         ->with(['room', 'user'])
-        ->orderByDesc('tanggal')
-        ->orderByDesc('jam_mulai')
+        ->orderByDesc('created_at')
+        ->orderByDesc('id')
         ->limit(5)
         ->get();
 
@@ -45,6 +45,8 @@ Route::middleware('auth')->group(function () {
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
     // Mahasiswa & pengelola (hak akses data dijaga ReservationPolicy)
+    Route::get('reservations/recommendations', [ReservationController::class, 'recommendations'])
+        ->name('reservations.recommendations');
     Route::resource('reservations', ReservationController::class);
 
     // Khusus pengelola

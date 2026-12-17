@@ -9,7 +9,7 @@ Sistem ini mencegah bentrok jadwal secara otomatis terhadap reservasi yang telah
 ### Mahasiswa
 - Registrasi dan login akun (peran otomatis `mahasiswa`).
 - Melihat daftar dan detail reservasi milik sendiri.
-- Mengajukan reservasi ruang dengan validasi jadwal, kapasitas, dan deteksi bentrok otomatis.
+- Mengajukan reservasi ruang dengan validasi jadwal, kapasitas, deteksi bentrok otomatis, dan **rekomendasi otomatis slot kosong terdekat serta ruang alternatif (*best-fit capacity*)** saat jadwal bentrok (dengan tombol 1-klik terapkan).
 - Mengubah reservasi yang masih berstatus `pending`.
 - Membatalkan reservasi aktif yang belum lewat waktunya.
 
@@ -39,13 +39,16 @@ Sistem ini mencegah bentrok jadwal secara otomatis terhadap reservasi yang telah
 │   │   └── Requests/       # RoomRequest, ReservationRequest, RejectReservationRequest
 │   ├── Models/             # User, Room, Reservation
 │   ├── Policies/           # ReservationPolicy
-│   └── Services/           # ReservationService (logika bisnis & deteksi bentrok)
+│   └── Services/           # ReservationService & ScheduleRecommendationService
 ├── database/
 │   ├── migrations/         # Skema tabel users, rooms, reservations
 │   └── seeders/            # Seeder akun contoh & data ruang
 ├── docs/
+│   ├── ANALISIS.md         # Analisis masalah, kebutuhan, aktor, dan alur pengguna
+│   ├── ARSITEKTUR.md       # Diagram arsitektur berlapis (MVC + Service + Policy)
 │   ├── BACKEND.md          # Kontrak backend, hak akses, dan aturan bisnis
-│   └── ERD.md              # Entity Relationship Diagram basis data
+│   ├── ERD.md              # Entity Relationship Diagram basis data
+│   └── PENGUJIAN.md        # Skenario dan hasil pengujian otomatis PHPUnit
 ├── resources/views/        # Tampilan Blade (Breeze, rooms, reservations)
 ├── routes/web.php          # Definisi rute aplikasi
 └── tests/Feature/          # Pengujian fitur otomatis
@@ -53,8 +56,11 @@ Sistem ini mencegah bentrok jadwal secara otomatis terhadap reservasi yang telah
 
 ## Dokumentasi Terkait
 
+- [Dokumentasi Analisis Sistem](docs/ANALISIS.md)
+- [Diagram Arsitektur Sistem](docs/ARSITEKTUR.md)
 - [Dokumentasi Backend & Kontrak Tampilan](docs/BACKEND.md)
 - [Entity Relationship Diagram (ERD)](docs/ERD.md)
+- [Dokumentasi Pengujian Otomatis (QA)](docs/PENGUJIAN.md)
 
 ## Langkah Instalasi
 

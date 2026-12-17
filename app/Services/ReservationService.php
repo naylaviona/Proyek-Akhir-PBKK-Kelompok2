@@ -7,6 +7,7 @@ use App\Exceptions\ReservationException;
 use App\Models\Reservation;
 use App\Models\Room;
 use App\Models\User;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -15,12 +16,26 @@ use Illuminate\Support\Facades\DB;
  */
 class ReservationService
 {
+    private ScheduleRecommendationService $recommender;
+
+    public function __construct(?ScheduleRecommendationService $recommender = null)
+    {
+        $this->recommender = $recommender ?? new ScheduleRecommendationService();
+    }
+
     /** Pengajuan baru oleh mahasiswa. Bentrok dicek sejak pengajuan (Alternatif B). */
     public function create(User $user, array $data): Reservation
     {
         $data = $this->normalize($data);
 
-        $this->assertNoConflict($data['room_id'], $data['tanggal'], $data['jam_mulai'], $data['jam_selesai']);
+        $this->assertNoConflict(
+            $data['room_id'],
+            $data['tanggal'],
+            $data['jam_mulai'],
+            $data['jam_selesai'],
+            null,
+            (int) ($data['jumlah_peserta'] ?? 1)
+        );
 
         return $user->reservations()->create($data);
     }
@@ -35,7 +50,12 @@ class ReservationService
         $data = $this->normalize($data);
 
         $this->assertNoConflict(
-            $data['room_id'], $data['tanggal'], $data['jam_mulai'], $data['jam_selesai'], $reservation->id
+            $data['room_id'],
+            $data['tanggal'],
+            $data['jam_mulai'],
+            $data['jam_selesai'],
+            $reservation->id,
+            (int) ($data['jumlah_peserta'] ?? $reservation->jumlah_peserta ?? 1)
         );
 
         $reservation->update($data);
@@ -72,7 +92,8 @@ class ReservationService
                 $fresh->tanggal->toDateString(),
                 $fresh->jam_mulai,
                 $fresh->jam_selesai,
-                $fresh->id
+                $fresh->id,
+                (int) $fresh->jumlah_peserta
             );
 
             return $this->finalize($fresh, Reservation::STATUS_APPROVED, $pengelola, $catatan);
@@ -95,14 +116,16 @@ class ReservationService
      * Dua rentang waktu bentrok jika: mulai_baru < selesai_lama DAN selesai_baru > mulai_lama.
      * Hanya reservasi berstatus approved yang dihitung. Jadwal yang saling
      * menempel (selesai 11:00, mulai 11:00) TIDAK dianggap bentrok.
+     *
+     * @return Collection<int, Reservation>
      */
-    public function findConflict(
+    public function findConflicts(
         int $roomId,
         string $tanggal,
         string $mulai,
         string $selesai,
         ?int $ignoreId = null
-    ): ?Reservation {
+    ): Collection {
         return Reservation::query()
             ->where('room_id', $roomId)
             ->whereDate('tanggal', $tanggal)
@@ -110,7 +133,18 @@ class ReservationService
             ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
             ->where('jam_mulai', '<', $selesai)
             ->where('jam_selesai', '>', $mulai)
-            ->first();
+            ->orderBy('jam_mulai')
+            ->get();
+    }
+
+    public function findConflict(
+        int $roomId,
+        string $tanggal,
+        string $mulai,
+        string $selesai,
+        ?int $ignoreId = null
+    ): ?Reservation {
+        return $this->findConflicts($roomId, $tanggal, $mulai, $selesai, $ignoreId)->first();
     }
 
     private function assertNoConflict(
@@ -118,13 +152,26 @@ class ReservationService
         string $tanggal,
         string $mulai,
         string $selesai,
-        ?int $ignoreId = null
+        ?int $ignoreId = null,
+        int $jumlahPeserta = 1
     ): void {
-        $conflict = $this->findConflict($roomId, $tanggal, $mulai, $selesai, $ignoreId);
+        $conflicts = $this->findConflicts($roomId, $tanggal, $mulai, $selesai, $ignoreId);
 
-        if ($conflict) {
+        if ($conflicts->isNotEmpty()) {
+            $conflictRange = $conflicts->map(fn (Reservation $r) => $r->rentangWaktu())->unique()->implode(', ');
+            $recommendations = $this->recommender->recommend(
+                $roomId,
+                $tanggal,
+                $mulai,
+                $selesai,
+                $jumlahPeserta,
+                $ignoreId
+            );
+            $recommendations['conflict_range'] = $conflictRange;
+
             throw new ReservationConflictException(
-                'Jadwal bentrok dengan reservasi yang sudah disetujui ('.$conflict->rentangWaktu().'). Pilih waktu atau ruang lain.'
+                'Jadwal bentrok dengan reservasi yang sudah disetujui ('.$conflictRange.'). Pilih waktu atau ruang lain.',
+                $recommendations
             );
         }
     }

@@ -87,6 +87,25 @@
                 <div class="bg-white shadow-sm rounded-lg border border-gray-200 p-6 space-y-6">
                     <h3 class="text-base font-semibold text-gray-900">Tinjauan Pengelola</h3>
 
+                    @if (session('conflict_recommendations'))
+                        @php($rec = session('conflict_recommendations'))
+                        <div class="rounded-lg border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950 space-y-2">
+                            <p class="font-semibold">Saran Alternatif untuk Disampaikan ke Pemohon (bila ditolak karena bentrok):</p>
+                            @if (! empty($rec['alternative_slots']))
+                                <p>
+                                    <span class="font-medium">Slot kosong di ruang sama:</span>
+                                    {{ collect($rec['alternative_slots'])->pluck('label')->implode(', ') }}
+                                </p>
+                            @endif
+                            @if (! empty($rec['alternative_rooms']))
+                                <p>
+                                    <span class="font-medium">Ruang alternatif tersedia:</span>
+                                    {{ collect($rec['alternative_rooms'])->map(fn ($r) => $r['nama'].' (kap. '.$r['kapasitas'].')')->implode(', ') }}
+                                </p>
+                            @endif
+                        </div>
+                    @endif
+
                     <div class="grid gap-6 md:grid-cols-2">
                         <form method="POST" action="{{ route('reservations.approve', $reservation) }}" class="rounded-lg border border-green-200 bg-green-50/40 p-4 space-y-3">
                             @csrf

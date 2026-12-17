@@ -18,6 +18,7 @@ Pada proses peminjaman ruang kampus yang masih dilakukan secara manual (mengguna
 ### 1.3 Solusi yang Ditawarkan Sistem
 **Sistem Reservasi Ruang Kampus** berbasis web (Laravel + Blade + Tailwind CSS) menyediakan pengelolaan pengajuan dan persetujuan ruang secara terpusat dengan:
 - **Deteksi bentrok otomatis** terhadap reservasi berstatus `approved` pada ruang dan tanggal yang sama (termasuk penguncian baris pada transaksi database saat persetujuan).
+- **Rekomendasi slot kosong terdekat & ruang alternatif (*best-fit capacity*)** saat jadwal bentrok (baik secara *real-time* sebelum submit maupun saat validasi server `409`) dengan tombol 1-klik terapkan di formulir pengajuan.
 - **Penegakan aturan bisnis di server** (jam operasional `07:00-20:00`, durasi maksimal 4 jam, peserta tidak melebihi kapasitas, tanggal tidak di masa lalu, dan jam mulai belum lewat untuk hari ini).
 - **Jejak persetujuan lengkap** (`approved_by`, `approved_at`, `catatan_pengelola`) serta pembatalan non-destruktif (`cancelled`) agar riwayat tetap tersimpan.
 - **Dasbor dan filter status** agar mahasiswa dan pengelola dapat memantau status pengajuan secara langsung.
@@ -35,7 +36,7 @@ Pada proses peminjaman ruang kampus yang masih dilakukan secara manual (mengguna
 | FR-03 | Melihat daftar reservasi dengan filter status (`pending`, `approved`, `rejected`, `cancelled`) dan paginasi | Mahasiswa (miliknya), Pengelola (semua) | `ReservationController@index`, `reservations/index.blade.php` |
 | FR-04 | Melihat detail reservasi beserta informasi ruang, pemohon, status, catatan pengelola, dan pemroses | Mahasiswa (miliknya), Pengelola (semua) | `ReservationController@show`, `ReservationPolicy@view` |
 | FR-05 | Mengajukan reservasi ruang aktif dengan validasi jam operasional (`07:00-20:00`), durasi maks 4 jam, kapasitas, tanggal/jam tidak lampau, dan deteksi bentrok | Mahasiswa, Pengelola | `ReservationRequest`, `ReservationService@create`, `reservations/_form.blade.php` |
-| FR-06 | Melihat jadwal ruang yang sudah disetujui pada ruang dan tanggal terpilih di form pengajuan/ubah | Mahasiswa, Pengelola | `ReservationController::approvedSchedules()`, `reservations/_form.blade.php` |
+| FR-06 | Melihat jadwal ruang yang sudah disetujui dan rekomendasi otomatis slot/ruang alternatif saat jadwal bentrok | Mahasiswa, Pengelola | `ReservationController::approvedSchedules()`, `ReservationController@recommendations`, `ScheduleRecommendationService`, `reservations/_form.blade.php` |
 | FR-07 | Mengubah pengajuan reservasi yang masih berstatus `pending` | Pemilik (`mahasiswa` / pemohon) | `ReservationController@edit/update`, `ReservationPolicy@update`, `ReservationService@update` |
 | FR-08 | Membatalkan reservasi aktif (`pending`/`approved`) yang tanggalnya belum lewat (status berubah menjadi `cancelled`) | Pemilik, Pengelola | `ReservationController@destroy`, `ReservationPolicy@cancel`, `ReservationService@cancel` |
 | FR-09 | Menyetujui pengajuan reservasi `pending` (dengan catatan opsional) disertai pengecekan bentrok ulang dalam transaksi `lockForUpdate` | Pengelola | `ReservationApprovalController@approve`, `ReservationService@approve` |

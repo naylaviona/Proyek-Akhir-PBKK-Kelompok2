@@ -6,6 +6,8 @@ use App\Http\Requests\ReservationRequest;
 use App\Models\Reservation;
 use App\Models\Room;
 use App\Services\ReservationService;
+use App\Services\ScheduleRecommendationService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -14,8 +16,13 @@ use Illuminate\View\View;
 
 class ReservationController extends Controller
 {
-    public function __construct(private ReservationService $service)
-    {
+    private ScheduleRecommendationService $recommender;
+
+    public function __construct(
+        private ReservationService $service,
+        ?ScheduleRecommendationService $recommender = null
+    ) {
+        $this->recommender = $recommender ?? new ScheduleRecommendationService();
     }
 
     /** Mahasiswa: hanya reservasi miliknya. Pengelola: semua reservasi. */
@@ -98,6 +105,56 @@ class ReservationController extends Controller
         $this->service->cancel($reservation);
 
         return redirect()->route('reservations.index')->with('success', 'Reservasi berhasil dibatalkan.');
+    }
+
+    /** API internal untuk memeriksa bentrok secara langsung & memberi rekomendasi alternatif. */
+    public function recommendations(Request $request): JsonResponse
+    {
+        Gate::authorize('create', Reservation::class);
+
+        $data = $request->validate([
+            'room_id' => ['required', 'integer', Rule::exists('rooms', 'id')->where('is_active', true)],
+            'tanggal' => ['required', 'date_format:Y-m-d'],
+            'jam_mulai' => ['required', 'date_format:H:i'],
+            'jam_selesai' => ['required', 'date_format:H:i', 'after:jam_mulai'],
+            'jumlah_peserta' => ['nullable', 'integer', 'min:1'],
+            'ignore_id' => ['nullable', 'integer'],
+        ]);
+
+        $ignoreId = isset($data['ignore_id']) ? (int) $data['ignore_id'] : null;
+        $conflicts = $this->service->findConflicts(
+            (int) $data['room_id'],
+            $data['tanggal'],
+            $data['jam_mulai'].':00',
+            $data['jam_selesai'].':00',
+            $ignoreId
+        );
+
+        if ($conflicts->isEmpty()) {
+            return response()->json([
+                'has_conflict' => false,
+                'conflict_range' => null,
+                'alternative_slots' => [],
+                'alternative_rooms' => [],
+            ]);
+        }
+
+        $conflictRange = $conflicts->map(fn (Reservation $r) => $r->rentangWaktu())->unique()->implode(', ');
+        $recommendations = $this->recommender->recommend(
+            (int) $data['room_id'],
+            $data['tanggal'],
+            $data['jam_mulai'],
+            $data['jam_selesai'],
+            (int) ($data['jumlah_peserta'] ?? 1),
+            $ignoreId
+        );
+
+        return response()->json([
+            'has_conflict' => true,
+            'conflict_range' => $conflictRange,
+            'alternative_slots' => $recommendations['alternative_slots'],
+            'alternative_rooms' => $recommendations['alternative_rooms'],
+        ]);
     }
 
     private function activeRooms()

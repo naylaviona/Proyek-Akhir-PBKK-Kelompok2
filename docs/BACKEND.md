@@ -34,9 +34,9 @@ Akun contoh (kata sandi = nilai `SEED_PASSWORD` di `.env`, atau yang ditampilkan
 
 - Validasi: ruang aktif, tanggal tidak di masa lalu, jam selesai > jam mulai, jam operasional 07:00-20:00,
   durasi maks. 4 jam, jumlah peserta <= kapasitas, jam mulai belum lewat jika tanggal hari ini.
-- **Kontribusi orisinal**: deteksi bentrok otomatis. Rentang waktu bentrok jika
-  `mulai_baru < selesai_lama AND selesai_baru > mulai_lama` terhadap reservasi `approved` pada ruang & tanggal sama.
-  Dicek saat pengajuan, saat ubah, dan saat persetujuan (dalam transaksi dengan `lockForUpdate`).
+- **Kontribusi orisinal**:
+  1. Deteksi bentrok otomatis (`ReservationService`): rentang waktu bentrok jika `mulai_baru < selesai_lama AND selesai_baru > mulai_lama` terhadap reservasi `approved` pada ruang & tanggal sama. Dicek saat pengajuan, saat ubah, dan saat persetujuan (dalam transaksi dengan `lockForUpdate`).
+  2. Rekomendasi slot kosong terdekat & ruang alternatif otomatis (`ScheduleRecommendationService`): menghitung maksimal 3 celah waktu kosong terdekat berdurasi sama di ruang terpilih dan maksimal 3 ruang aktif pengganti dengan kapasitas *best-fit* yang bebas bentrok pada jam yang sama. Tersedia secara langsung (*real-time*) melalui endpoint `GET /reservations/recommendations` maupun saat error bentrok `409`.
 - Jadwal menempel (selesai 11:00, mulai 11:00) tidak dianggap bentrok.
 - Kode status: 403 (tanpa izin), 404 (tidak ada), 409 (bentrok / sudah diproses), 422 (input tidak valid).
   `ReservationException` dirender otomatis menjadi pesan di form (atau JSON bila klien meminta JSON).
@@ -59,7 +59,7 @@ untuk menampilkan tombol. Tambahkan menu navigasi ke `reservations.index` dan `r
 
 ## 5. Pengujian
 
-`tests/Feature/ReservationTest.php` berisi 11 skenario awal (normal, input tidak valid, akses tanpa izin, kasus batas).
+Rangkaian pengujian otomatis mencakup `ReservationTest.php` (11 skenario inti), `FrontendIntegrationTest.php` (6 skenario integrasi tampilan), `QualityAssuranceTest.php` (11 skenario kasus batas, lokalisasi, & keamanan), `ScheduleRecommendationTest.php` (10 skenario fitur rekomendasi & multi-bentrok), serta pengujian autentikasi dan profil bawaan Breeze (total 63 skenario lulus). Rincian lengkap tersedia di `docs/PENGUJIAN.md`.
 
 ## 6. Keamanan repository
 
