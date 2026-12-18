@@ -1,73 +1,94 @@
 # Sistem Reservasi Ruang Kampus
 
-Aplikasi web untuk mengelola pengajuan dan persetujuan peminjaman ruang kampus secara terpusat. Dibangun sebagai proyek akhir mata kuliah Pemrograman Berbasis Kerangka Kerja (PBKK).
+Aplikasi web untuk mengelola pengajuan dan persetujuan peminjaman ruang kampus secara terpusat. Dibangun sebagai Proyek Akhir mata kuliah **Pemrograman Berbasis Kerangka Kerja (PBKK)** — Program Studi Informatika, Fakultas Teknik, Universitas Bengkulu.
 
-Sistem ini mencegah bentrok jadwal secara otomatis terhadap reservasi yang telah disetujui (`approved`), menegakkan jam operasional kampus (`07:00-20:00`), batas durasi maksimal 4 jam, serta kapasitas ruangan.
+Sistem ini mengubah proses peminjaman ruang manual menjadi layanan digital berbasis **Laravel 12** dengan validasi aturan bisnis di server (jam operasional `07:00–20:00`, durasi maksimal 4 jam, kapasitas ruang), deteksi bentrok jadwal otomatis terhadap reservasi berstatus `approved`, penguncian transaksi (`lockForUpdate`) saat persetujuan, serta **rekomendasi otomatis slot kosong terdekat dan ruang alternatif (*best-fit capacity*)**.
+
+## Anggota Kelompok 2
+
+| Nama | NPM | Peran Utama |
+|---|---|---|
+| Nayla Viona Azahra | G1A024045 | Backend & Data (arsitektur, basis data, logika bisnis, kontrol akses) |
+| Muhammad Abel Cakrawangsa | G1A024077 | Frontend & Integrasi (antarmuka Blade/Tailwind, integrasi validasi, analisis) |
+| Gusti Revalion Putrada | G1A024081 | QA & Pengembangan (fitur rekomendasi alternatif, pengujian otomatis, uji efektivitas, dokumentasi) |
 
 ## Fitur Utama
 
 ### Mahasiswa
-- Registrasi dan login akun (peran otomatis `mahasiswa`).
-- Melihat daftar dan detail reservasi milik sendiri.
-- Mengajukan reservasi ruang dengan validasi jadwal, kapasitas, deteksi bentrok otomatis, dan **rekomendasi otomatis slot kosong terdekat serta ruang alternatif (*best-fit capacity*)** saat jadwal bentrok (dengan tombol 1-klik terapkan).
-- Mengubah reservasi yang masih berstatus `pending`.
-- Membatalkan reservasi aktif yang belum lewat waktunya.
+- Registrasi dan login akun (peran otomatis `mahasiswa`, kolom `role` dilindungi dari *mass assignment*).
+- Melihat ringkasan dasbor, daftar reservasi dengan filter status (`pending`, `approved`, `rejected`, `cancelled`), dan detail reservasi milik sendiri.
+- Mengajukan reservasi ruang aktif dengan validasi jam operasional (`07:00–20:00`), durasi maksimal 4 jam, kapasitas peserta, dan tanggal/jam tidak lampau.
+- Melihat jadwal yang sudah disetujui pada ruang dan tanggal terpilih, serta menerima **rekomendasi otomatis hingga 3 slot kosong terdekat dan hingga 3 ruang alternatif (*best-fit capacity*)** saat terjadi bentrok (secara *real-time* maupun saat validasi server `409`) dengan tombol 1-klik terapkan.
+- Mengubah pengajuan reservasi yang masih berstatus `pending`.
+- Membatalkan reservasi aktif (`pending`/`approved`) yang tanggalnya belum lewat (status berubah menjadi `cancelled` agar riwayat tetap tersimpan).
 
 ### Pengelola
-- Melihat seluruh daftar dan detail pengajuan reservasi dari semua mahasiswa.
-- Menyetujui (`approve`) atau menolak (`reject`) pengajuan reservasi yang berstatus `pending` disertai catatan/alasan.
-- Deteksi bentrok ulang saat persetujuan menggunakan transaksi database.
+- Melihat ringkasan dasbor dan seluruh daftar/detail pengajuan reservasi dari semua mahasiswa.
+- Menyetujui (`approve`) atau menolak (`reject`) pengajuan reservasi berstatus `pending` (alasan wajib diisi minimal 5 karakter saat menolak).
+- Pemeriksaan bentrok ulang otomatis saat persetujuan di dalam transaksi database dengan penguncian baris (`DB::transaction` + `lockForUpdate`).
 - Membatalkan reservasi aktif bila diperlukan.
-- Mengelola data ruang kampus (CRUD ruang: nama, lokasi, kapasitas, fasilitas, status aktif).
+- Mengelola data ruang kampus (CRUD ruang: nama, lokasi, kapasitas, fasilitas, status aktif; ruang yang sudah memiliki riwayat reservasi hanya dapat dinonaktifkan dan tidak dapat dihapus).
 
 ## Teknologi
 
-- **Backend**: Laravel 12 (PHP ^8.2)
-- **Autentikasi**: Laravel Breeze (Blade)
-- **Frontend**: Blade Templates, Tailwind CSS, Vite
+- **Backend**: Laravel 12 (`^12.0`), PHP `^8.2`
+- **Autentikasi**: Laravel Breeze (`^2.4`, Blade)
+- **Frontend**: Blade Templates, Tailwind CSS, Alpine.js (`^3.4.2`), Vite (`^7.0.7`)
 - **Database**: SQLite (default) atau MySQL/MariaDB
-- **Pengujian**: PHPUnit
+- **Pengujian**: PHPUnit (`^11.5`)
 
 ## Struktur Folder Singkat
 
 ```text
 ├── app/
-│   ├── Exceptions/         # ReservationException untuk error bisnis
+│   ├── Exceptions/         # ReservationException & ReservationConflictException (HTTP 422 / 409)
 │   ├── Http/
 │   │   ├── Controllers/    # RoomController, ReservationController, ReservationApprovalController
-│   │   ├── Middleware/     # EnsureRole (role:pengelola, dll.)
-│   │   └── Requests/       # RoomRequest, ReservationRequest, RejectReservationRequest
+│   │   ├── Middleware/     # RoleMiddleware (alias: role:pengelola)
+│   │   └── Requests/       # RoomRequest, ReservationRequest
 │   ├── Models/             # User, Room, Reservation
 │   ├── Policies/           # ReservationPolicy
 │   └── Services/           # ReservationService & ScheduleRecommendationService
 ├── database/
-│   ├── migrations/         # Skema tabel users, rooms, reservations
-│   └── seeders/            # Seeder akun contoh & data ruang
+│   ├── migrations/         # Skema tabel users (+role), rooms, reservations
+│   └── seeders/            # UserSeeder, RoomSeeder, ReservationSeeder (data sintetis)
 ├── docs/
-│   ├── ANALISIS.md         # Analisis masalah, kebutuhan, aktor, dan alur pengguna
-│   ├── ARSITEKTUR.md       # Diagram arsitektur berlapis (MVC + Service + Policy)
+│   ├── ANALISIS.md         # Analisis masalah, kebutuhan fungsional/non-fungsional, dan alur pengguna
+│   ├── ARSITEKTUR.md       # Diagram arsitektur berlapis (MVC + Middleware + Form Request + Policy + Service)
 │   ├── BACKEND.md          # Kontrak backend, hak akses, dan aturan bisnis
 │   ├── ERD.md              # Entity Relationship Diagram basis data
 │   └── PENGUJIAN.md        # Skenario dan hasil pengujian otomatis PHPUnit
-├── resources/views/        # Tampilan Blade (Breeze, rooms, reservations)
-├── routes/web.php          # Definisi rute aplikasi
-└── tests/Feature/          # Pengujian fitur otomatis
+├── lang/                   # Lokalisasi Bahasa Indonesia (validasi & paginasi)
+├── resources/views/        # Tampilan Blade (Breeze, dashboard, rooms, reservations, errors)
+├── routes/web.php          # Definisi rute aplikasi & endpoint rekomendasi JSON
+└── tests/Feature/          # Pengujian otomatis (ReservationTest, FrontendIntegrationTest, QualityAssuranceTest, ScheduleRecommendationTest, Auth)
 ```
 
-## Dokumentasi Terkait
+## Dokumentasi & Berkas Proyek Terkait
 
-- [Dokumentasi Analisis Sistem](docs/ANALISIS.md)
+- [Analisis Sistem](docs/ANALISIS.md)
 - [Diagram Arsitektur Sistem](docs/ARSITEKTUR.md)
 - [Dokumentasi Backend & Kontrak Tampilan](docs/BACKEND.md)
 - [Entity Relationship Diagram (ERD)](docs/ERD.md)
 - [Dokumentasi Pengujian Otomatis (QA)](docs/PENGUJIAN.md)
+- `Proposal_PBKK_Kelompok_2.docx` — Proposal 1 halaman
+- `Laporan_Project_Akhir_PBKK_Kelompok_2.docx` — Laporan akhir kelompok
+- `Logbook_dan_Refleksi_PBKK_Kelompok_2.docx` — Logbook kontribusi, refleksi individu, dan *peer assessment*
+- `PPT_PBKK_Kelompok_2.pdf` — Salindia presentasi
 
-## Langkah Instalasi
+## Langkah Instalasi (Lokal)
+
+### Prasyarat
+- PHP `>= 8.2` (dengan ekstensi `pdo_sqlite` / `pdo_mysql`, `mbstring`, `openssl`, `fileinfo`)
+- Composer
+- Node.js & npm
+
+### Tahapan Instalasi
 
 1. **Clone repository dan masuk ke direktori proyek:**
    ```bash
-   git clone <url-repository>
-   cd Proyek-Akhir-PBKK-Kelompok2-main
+   git clone https://github.com/naylaviona/Proyek-Akhir-PBKK-Kelompok2.git
+   cd Proyek-Akhir-PBKK-Kelompok2
    ```
 
 2. **Install dependensi PHP dan Node.js:**
@@ -77,16 +98,33 @@ Sistem ini mencegah bentrok jadwal secara otomatis terhadap reservasi yang telah
    ```
 
 3. **Salin file konfigurasi environment dan buat application key:**
+   - Linux / macOS / Git Bash:
+     ```bash
+     cp .env.example .env
+     ```
+   - Windows PowerShell / CMD:
+     ```powershell
+     copy .env.example .env
+     ```
+   Lalu jalankan:
    ```bash
-   cp .env.example .env
    php artisan key:generate
    ```
-   *(Di Windows PowerShell/CMD, Anda dapat menggunakan `copy .env.example .env`.)*
 
-4. **Konfigurasi database:**
-   Secara default proyek menggunakan SQLite (`DB_CONNECTION=sqlite`). Pastikan file `database/database.sqlite` tersedia (atau buat file kosong jika belum ada). Jika ingin menggunakan MySQL, sesuaikan variabel `DB_*` pada file `.env`.
+4. **Siapkan basis data:**
+   Secara default aplikasi menggunakan SQLite (`DB_CONNECTION=sqlite` pada `.env.example`). Buat file `database/database.sqlite` jika belum tersedia:
+   - Linux / macOS / Git Bash:
+     ```bash
+     touch database/database.sqlite
+     ```
+   - Windows PowerShell:
+     ```powershell
+     New-Item -ItemType File -Path database/database.sqlite -Force
+     ```
+   *(Jika ingin menggunakan MySQL/MariaDB, sesuaikan variabel `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, dan `DB_PASSWORD` di file `.env`.)*
 
-5. **Jalankan migrasi dan seeder:**
+5. **Jalankan migrasi dan seeder data contoh:**
+   *(Opsional)* Isi `SEED_PASSWORD=<kata_sandi_lokal>` di file `.env` sebelum seeding. Jika dibiarkan kosong, seeder akan membuat kata sandi acak dan menampilkannya di terminal.
    ```bash
    php artisan migrate --seed
    ```
@@ -99,19 +137,25 @@ Sistem ini mencegah bentrok jadwal secara otomatis terhadap reservasi yang telah
    ```bash
    php artisan serve
    ```
-   Akses aplikasi melalui `http://127.0.0.1:8000`.
+   Atau gunakan perintah build statis jika hanya ingin menjalankan satu terminal:
+   ```bash
+   npm run build
+   php artisan serve
+   ```
+   Akses aplikasi di `http://127.0.0.1:8000`.
 
-## Akun Contoh (Seeder)
+## Akun Contoh (Data Sintetis / Seeder)
 
-Seeder menyediakan akun contoh berikut:
+Seeder membuat 2 akun pengelola, 8 akun mahasiswa sintetis, 6 ruang kampus (5 aktif, 1 nonaktif), dan 8 reservasi contoh:
+
 - **Pengelola**: `pengelola1@contoh.test`, `pengelola2@contoh.test`
-- **Mahasiswa**: `mahasiswa1@contoh.test`, `mahasiswa2@contoh.test`
+- **Mahasiswa utama**: `mahasiswa1@contoh.test`, `mahasiswa2@contoh.test` (+ 6 akun mahasiswa acak)
 
-Kata sandi untuk seluruh akun contoh diambil dari variabel `SEED_PASSWORD` di file `.env`. Jika `SEED_PASSWORD` dikosongkan, seeder akan membuat kata sandi acak secara otomatis dan menampilkannya di terminal saat perintah `php artisan migrate --seed` (atau `php artisan db:seed`) dijalankan.
+Kata sandi seluruh akun contoh diambil dari `SEED_PASSWORD` di `.env` (atau dibuat acak dan dicetak ke terminal saat `php artisan migrate --seed` dijalankan jika `SEED_PASSWORD` kosong).
 
-## Menjalankan Tes
+## Menjalankan Pengujian Otomatis
 
-Jalankan seluruh rangkaian tes otomatis menggunakan PHPUnit:
+Jalankan seluruh rangkaian pengujian PHPUnit (menggunakan SQLite *in-memory* sesuai `phpunit.xml`):
 
 ```bash
 php artisan test
@@ -119,5 +163,6 @@ php artisan test
 
 ## Catatan Keamanan
 
-- **Jangan pernah meng-commit file `.env`** ke repository Git. File `.env` berisi konfigurasi lokal serta kunci aplikasi (`APP_KEY`) dan sudah diabaikan di `.gitignore`.
+- **Jangan pernah meng-commit file `.env`** atau file database `*.sqlite` ke repository Git (keduanya sudah diabaikan di `.gitignore`).
 - Jangan menyimpan kata sandi atau kredensial sensitif secara langsung di dalam kode sumber maupun dokumentasi.
+- Kolom sensitif seperti `User::$fillable` (`role`) dan `Reservation::$fillable` (`user_id`, `status`, `approved_by`, `approved_at`, `catatan_pengelola`) sengaja dibatasi untuk mencegah *mass assignment*.
